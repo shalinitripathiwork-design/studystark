@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StudyStark — Smart Study Planner</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#1d2433;--mute:#667085;--pri:#4f46e5;--pri2:#eef2ff;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--line:#e4e7ee}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.4}
+header{background:var(--pri);color:#fff;padding:16px}
+header h1{margin:0;font-size:1.4rem}header p{margin:2px 0 0;opacity:.9;font-size:.9rem}
+main{max-width:1000px;margin:0 auto;padding:12px;display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:800px){main{grid-template-columns:1fr 1fr}.full{grid-column:1/-1}}
+.card{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+h2{margin:0 0 10px;font-size:1.05rem}
+label{display:block;font-size:.8rem;color:var(--mute);margin:8px 0 3px}
+input,select,button{font:inherit}
+input,select{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:#fff}
+input.bad,select.bad{border-color:var(--bad)}
+.err{color:var(--bad);font-size:.78rem;min-height:1em}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{padding:9px 14px;border:0;border-radius:8px;background:var(--pri);color:#fff;cursor:pointer}
+button.sec{background:var(--pri2);color:var(--pri)}button.del{background:#fee2e2;color:var(--bad)}
+button.sm{padding:5px 9px;font-size:.8rem}
+.btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--pri2);border-radius:10px;padding:10px}
+.stat b{display:block;font-size:1.3rem}.stat span{font-size:.78rem;color:var(--mute)}
+.bar{height:16px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:var(--pri);transition:width .3s}
+.bar.done i{background:var(--ok)}
+.alert{padding:10px 12px;border-radius:8px;margin-bottom:8px;font-size:.92rem;border-left:4px solid}
+.alert.warn{background:#fffbeb;border-color:var(--warn)}.alert.ok{background:#f0fdf4;border-color:var(--ok)}.alert.info{background:#eff6ff;border-color:var(--pri)}
+.chart-row{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:.85rem}
+.chart-row .n{width:90px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chart-row .t{flex:1;background:#eef0f5;border-radius:6px;height:20px;overflow:hidden}
+.chart-row .t i{display:block;height:100%;border-radius:6px}
+.chart-row .v{width:62px;text-align:right;flex:none;color:var(--mute)}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.filters .wide{grid-column:1/-1}
+.item{border-top:1px solid var(--line);padding:10px 0;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.item .m{font-size:.8rem;color:var(--mute)}
+.pill{display:inline-block;background:var(--pri2);color:var(--pri);border-radius:99px;padding:1px 8px;font-size:.75rem}
+.empty{color:var(--mute);font-size:.9rem;padding:8px 0}
+</style>
+</head>
+<body>
+<header><h1>📚 StudyStark</h1><p>Turn your daily study logs into clear feedback and reminders.</p></header>
+<main>
+
+<section class="card full" id="alertsCard"><h2>🔔 Smart alerts</h2><div id="alerts"></div></section>
+
+<section class="card" id="dashCard">
+  <h2>📊 Dashboard</h2>
+  <div class="stats">
+    <div class="stat"><b id="total7">0 h</b><span>Studied in last 7 days</span></div>
+    <div class="stat"><b id="weak">—</b><span id="weakSub">Weakest subject (lowest confidence)</span></div>
+  </div>
+  <h2 style="margin-top:14px">Weekly goal</h2>
+  <div class="row" style="align-items:end">
+    <div><label for="goalIn">Study hours per week</label><input id="goalIn" type="number" min="1" max="168" step="0.5"></div>
+    <div><button id="goalBtn" type="button">Save goal</button></div>
+  </div>
+  <div class="err" id="goalErr"></div>
+  <div class="bar" id="bar"><i id="barFill" style="width:0"></i></div>
+  <div id="progText" style="font-size:.88rem;color:var(--mute)"></div>
+</section>
+
+<section class="card">
+  <h2>⏱ Study time per subject (last 7 days)</h2>
+  <div id="chart"></div>
+</section>
+
+<section class="card" id="formCard">
+  <h2 id="formTitle">➕ Add a study session</h2>
+  <form id="form" novalidate>
+    <div class="row">
+      <div><label for="fDate">Date</label><input id="fDate" type="date"><div class="err" id="eDate"></div></div>
+      <div><label for="fMin">Minutes studied</label><input id="fMin" type="number" inputmode="numeric" min="1" step="1" placeholder="e.g. 45"><div class="err" id="eMin"></div></div>
+    </div>
+    <div class="row">
+      <div><label for="fSub">Subject</label><input id="fSub" list="subs" placeholder="e.g. Maths" maxlength="30"><datalist id="subs"></datalist><div class="err" id="eSub"></div></div>
+      <div><label for="fConf">Confidence (1–5)</label>
+        <select id="fConf"><option value="">Choose…</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select><div class="err" id="eConf"></div></div>
+    </div>
+    <label for="fTopic">Topic (optional)</label><input id="fTopic" maxlength="60" placeholder="e.g. Algebra">
+    <div class="btns"><button type="submit" id="saveBtn">Add session</button><button type="button" class="sec" id="cancelBtn" hidden>Cancel edit</button><button type="button" class="sec" id="sampleBtn">Load sample data</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>🗂 History</h2>
+  <div class="filters">
+    <div class="wide"><label for="qSearch">Search subject / topic</label><input id="qSearch" type="search" placeholder="Search…"></div>
+    <div><label for="qSub">Subject</label><select id="qSub"><option value="">All subjects</option></select></div>
+    <div></div>
+    <div><label for="qFrom">From</label><input id="qFrom" type="date"></div>
+    <div><label for="qTo">To</label><input id="qTo" type="date"></div>
+  </div>
+  <div class="btns"><button class="sec sm" id="clearF" type="button">Clear filters</button><button class="del sm" id="clearAll" type="button">Delete all data</button></div>
+  <div id="count" class="m" style="font-size:.8rem;color:var(--mute);margin:8px 0 0"></div>
+  <div id="list"></div>
+</section>
+
+</main>
+<script>
+(function(){
+const KEY='studystark.v1', GKEY='studystark.goal';
+const $=id=>document.getElementById(id);
+const COLORS=['#4f46e5','#0891b2','#16a34a','#d97706','#db2777','#7c3aed','#0d9488','#ea580c'];
+let entries=[], goal=10, editId=null;
+
+function load(){
+  try{entries=JSON.parse(localStorage.getItem(KEY))||[]; if(!Array.isArray(entries))entries=[];}catch(e){entries=[];}
+  try{const g=parseFloat(localStorage.getItem(GKEY)); goal=g>0?g:10;}catch(e){goal=10;}
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(entries));localStorage.setItem(GKEY,String(goal));}catch(e){alert('Could not save to browser storage.');}}
+
+// ---------- dates (local, day granularity) ----------
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>iso(new Date());
+function toDay(s){const [y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)/86400000;}
+const daysAgo=s=>toDay(today())-toDay(s);
+function validDate(s){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;
+  const [y,m,d]=s.split('-').map(Number);const dt=new Date(y,m-1,d);
+  return dt.getFullYear()===y&&dt.getMonth()===m-1&&dt.getDate()===d;
+}
+const inWeek=s=>{const a=daysAgo(s);return a>=0&&a<=6;}; // today + 6 days before
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>s.trim().replace(/\s+/g,' ');
+const key=s=>s.toLowerCase();
+const fmtMin=m=>{const h=Math.floor(m/60),r=Math.round(m%60);return h?(r?`${h}h ${r}m`:`${h}h`):`${r}m`;};
+const fmtH=m=>(Math.round(m/60*10)/10)+' h';
+
+// ---------- validation ----------
+function validate(){
+  const v={date:$('fDate').value,min:$('fMin').value.trim(),sub:norm($('fSub').value),conf:$('fConf').value,topic:norm($('fTopic').value)};
+  const e={};
+  if(!v.date)e.Date='Date is required.';
+  else if(!validDate(v.date))e.Date='Enter a valid date.';
+  else if(v.date>today())e.Date='Date cannot be in the future.';
+  else if(v.date<'2000-01-01')e.Date='Date is too far in the past.';
+  if(v.min==='')e.Min='Minutes are required.';
+  else if(isNaN(Number(v.min)))e.Min='Enter a number.';
+  else if(Number(v.min)<=0)e.Min='Minutes must be greater than 0.';
+  else if(!Number.isInteger(Number(v.min)))e.Min='Use a whole number of minutes.';
+  else if(Number(v.min)>1440)e.Min='A day has only 1440 minutes.';
+  if(!v.sub)e.Sub='Subject is required.';
+  if(!v.conf)e.Conf='Pick a confidence from 1 to 5.';
+  return {v,e};
+}
+function showErrors(e){
+  for(const k of ['Date','Min','Sub','Conf']){
+    $('e'+k).textContent=e[k]||'';
+    $('f'+k).classList.toggle('bad',!!e[k]);
+  }
+}
+
+// ---------- form ----------
+$('form').addEventListener('submit',ev=>{
+  ev.preventDefault();
+  const {v,e}=validate();showErrors(e);
+  if(Object.keys(e).length)return;
+  // reuse existing subject capitalisation
+  const ex=entries.find(x=>key(x.subject)===key(v.sub));
+  const rec={date:v.date,minutes:Number(v.min),subject:ex?ex.subject:v.sub,confidence:Number(v.conf),topic:v.topic};
+  if(editId){const i=entries.findIndex(x=>x.id===editId);if(i>=0)entries[i]=Object.assign({id:editId},rec);}
+  else entries.push(Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6)},rec));
+  save();resetForm();render();
+});
+function resetForm(){
+  editId=null;$('form').reset();$('fDate').value=today();$('fDate').max=today();
+  $('formTitle').textContent='➕ Add a study session';$('saveBtn').textContent='Add session';$('cancelBtn').hidden=true;
+  showErrors({});
+}
+$('cancelBtn').onclick=resetForm;
+function startEdit(id){
+  const r=entries.find(x=>x.id===id);if(!r)return;
+  editId=id;$('fDate').value=r.date;$('fMin').value=r.minutes;$('fSub').value=r.subject;$('fConf').value=r.confidence;$('fTopic').value=r.topic||'';
+  $('formTitle').textContent='✏️ Edit session';$('saveBtn').textContent='Save changes';$('cancelBtn').hidden=false;showErrors({});
+  $('formCard').scrollIntoView({behavior:'smooth'});
+}
+function del(id){
+  if(!confirm('Delete this session?'))return;
+  entries=entries.filter(x=>x.id!==id);if(editId===id)resetForm();save();render();
+}
+
+// ---------- goal ----------
+$('goalBtn').onclick=()=>{
+  const n=Number($('goalIn').value);
+  if($('goalIn').value.trim()===''||isNaN(n)||n<=0||n>168){$('goalErr').textContent='Enter hours between 0.5 and 168.';return;}
+  $('goalErr').textContent='';goal=n;save();render();
+};
+
+// ---------- sample data ----------
+$('sampleBtn').onclick=()=>{
+  if(entries.length&&!confirm('Add sample data to your existing sessions?'))return;
+  const subs=[['Maths','Algebra',45,3,0],['Maths','Geometry',60,4,2],['English','Essay writing',40,4,1],['English','Grammar',30,5,4],['Science','Photosynthesis',50,2,5],['Science','Motion',45,2,6],['History','World War II',35,3,3],['Computer','HTML basics',55,4,1],['Maths','Trigonometry',30,2,6]];
+  const base=new Date();
+  subs.forEach(([s,t,m,c,d])=>{const dt=new Date(base);dt.setDate(dt.getDate()-d);entries.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),date:iso(dt),minutes:m,subject:s,confidence:c,topic:t});});
+  save();render();
+};
+$('clearAll').onclick=()=>{if(entries.length&&confirm('Delete ALL sessions? This cannot be undone.')){entries=[];resetForm();save();render();}};
+
+// ---------- filters ----------
+['qSearch','qSub','qFrom','qTo'].forEach(i=>$(i).addEventListener('input',renderList));
+$('clearF').onclick=()=>{['qSearch','qSub','qFrom','qTo'].forEach(i=>$(i).value='');renderList();};
+
+// ---------- render ----------
+function sorted(list){return list.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));}
+
+function renderDash(){
+  const wk=entries.filter(e=>inWeek(e.date));
+  const total=wk.reduce((s,e)=>s+e.minutes,0);
+  $('total7').textContent=fmtH(total);
+  // weakest subject: lowest recorded confidence
+  const weakEl=$('weak'),weakSub=$('weakSub');
+  if(!entries.length){weakEl.textContent='—';weakSub.textContent='Weakest subject (lowest confidence)';}
+  else{
+    const stats={};
+    entries.forEach(e=>{const k=key(e.subject);(stats[k]=stats[k]||{name:e.subject,min:6,sum:0,n:0});const s=stats[k];s.min=Math.min(s.min,e.confidence);s.sum+=e.confidence;s.n++;});
+    const arr=Object.values(stats).sort((a,b)=>a.min-b.min||(a.sum/a.n)-(b.sum/b.n)||a.name.localeCompare(b.name));
+    weakEl.textContent=arr[0].name;weakSub.textContent=`Lowest confidence: ${arr[0].min}/5 (avg ${(arr[0].sum/arr[0].n).toFixed(1)})`;
+  }
+  // progress
+  $('goalIn').value=goal;
+  const goalMin=goal*60,pct=Math.min(100,total/goalMin*100);
+  $('barFill').style.width=pct+'%';$('bar').classList.toggle('done',total>=goalMin);
+  $('progText').textContent=`${fmtH(total)} of ${goal} h (${Math.round(pct)}%)`;
+  // chart
+  const by={};wk.forEach(e=>{const k=key(e.subject);by[k]=by[k]||{name:e.subject,m:0};by[k].m+=e.minutes;});
+  const rows=Object.values(by).sort((a,b)=>b.m-a.m);
+  const max=rows.length?rows[0].m:1;
+  $('chart').innerHTML=rows.length?rows.map((r,i)=>`<div class="chart-row"><div class="n" title="${esc(r.name)}">${esc(r.name)}</div><div class="t"><i style="width:${r.m/max*100}%;background:${COLORS[i%COLORS.length]}"></i></div><div class="v">${fmtMin(r.m)}</div></div>`).join(''):'<div class="empty">No sessions in the last 7 days.</div>';
+}
+
+function renderAlerts(){
+  const out=[];
+  const goalMin=goal*60;
+  const total=entries.filter(e=>inWeek(e.date)).reduce((s,e)=>s+e.minutes,0);
+  if(!entries.length)out.push(['info','Add your first study session to start getting feedback.']);
+  else{
+    const rem=goalMin-total;
+    if(rem>0){const h=Math.floor(rem/60),m=Math.round(rem%60);const txt=h&&m?`${h} hours ${m} min`:h?`${h} ${h===1?'hour':'hours'}`:`${m} min`;out.push(['warn',`You’re ${txt} short of this week’s target.`]);}
+    else out.push(['ok','🎉 You’ve reached this week’s target. Great work!']);
+    // inactivity per subject
+    const last={};entries.forEach(e=>{const k=key(e.subject);if(!last[k]||e.date>last[k].date)last[k]={name:e.subject,date:e.date};});
+    Object.values(last).map(x=>({name:x.name,d:daysAgo(x.date)})).filter(x=>x.d>=3).sort((a,b)=>b.d-a.d)
+      .forEach(x=>out.push(['warn',`You haven’t studied ${esc(x.name)} for ${x.d} days. Time to revise it!`]));
+  }
+  $('alerts').innerHTML=out.map(([c,t])=>`<div class="alert ${c}">${c==='info'?t:t}</div>`).join('');
+}
+
+function renderList(){
+  const q=key($('qSearch').value.trim()),sub=$('qSub').value,from=$('qFrom').value,to=$('qTo').value;
+  let list=sorted(entries).filter(e=>
+    (!sub||key(e.subject)===key(sub))&&(!from||e.date>=from)&&(!to||e.date<=to)&&
+    (!q||key(e.subject).includes(q)||key(e.topic||'').includes(q)));
+  $('count').textContent=entries.length?`Showing ${list.length} of ${entries.length} sessions`:'';
+  $('list').innerHTML=list.length?list.map(e=>`<div class="item"><div><b>${esc(e.subject)}</b>${e.topic?' · '+esc(e.topic):''}<div class="m">${e.date} · ${fmtMin(e.minutes)} · <span class="pill">confidence ${e.confidence}/5</span></div></div><div style="display:flex;gap:6px;flex:none"><button class="sec sm" data-e="${e.id}" aria-label="Edit">Edit</button><button class="del sm" data-d="${e.id}" aria-label="Delete">Delete</button></div></div>`).join(''):`<div class="empty">${entries.length?'No sessions match your filters.':'No sessions yet. Add one above or load sample data.'}</div>`;
+}
+
+function renderFilters(){
+  const names=[...new Map(entries.map(e=>[key(e.subject),e.subject])).values()].sort((a,b)=>a.localeCompare(b));
+  const cur=$('qSub').value;
+  $('qSub').innerHTML='<option value="">All subjects</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  $('qSub').value=names.some(n=>key(n)===key(cur))?names.find(n=>key(n)===key(cur)):'';
+  $('subs').innerHTML=names.map(n=>`<option value="${esc(n)}">`).join('');
+}
+
+$('list').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.e)startEdit(b.dataset.e);else if(b.dataset.d)del(b.dataset.d);
+});
+
+function render(){renderFilters();renderDash();renderAlerts();renderList();}
+
+load();resetForm();render();
+// refresh alerts if the tab stays open past midnight
+setInterval(()=>{$('fDate').max=today();renderDash();renderAlerts();},60000);
+})();
+</script>
+</body>
+</html>
